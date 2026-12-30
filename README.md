@@ -1,7 +1,11 @@
 # PackCheck
 [![Test](https://github.com/Imdavyking/Patchchecl/actions/workflows/test.yml/badge.svg)](https://github.com/Imdavyking/Patchchecl/actions/workflows/test.yml)
 
-Photograph a medicine pack, confirm what the AI read, and compare it with the NAFDAC Greenbook.
+**Live app:** https://patchchecl-casty.sprites.app
+
+**Demo video:** [watch](demo/packcheck-demo.mp4)
+
+Take one photo of a medicine pack and PackCheck compares it with the NAFDAC Greenbook.
 
 **It never says a product is genuine.** A fake can copy a real name and number. Ask a pharmacist, use the scratch code if the pack has one, and report suspects to NAFDAC by SMS on 20543.
 
@@ -23,7 +27,7 @@ Add a custom API connector with base `https://openrouter.ai/api/v1` and your key
     OPENROUTER_GATEWAY="<gateway URL>" python3 app.py
 
 ## Demo video
-Run the **Record demo video** workflow and download the `demo` artifact. To include the photo step, keep `demo/pack.jpg` (a labelled mock-up, not a real medicine) and set the `OPENROUTER_API_KEY` Actions secret.
+The **Record demo video** workflow records the live app and saves [the video](demo/packcheck-demo.mp4). The photo step uses `demo/pack.jpg`, a labelled mock-up, not a real medicine.
 
 ## Limits
 Drugs only. The Greenbook endpoint is public but undocumented and may change.
