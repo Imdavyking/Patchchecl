@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PackCheck</title>
+<style>
+:root{color-scheme:light dark}body{font:17px system-ui;max-width:440px;margin:auto;padding:20px}
+input,button{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #888}
+button{background:#0a7d45;color:#fff;border:0}#out{border-left:6px solid #888;padding:4px 14px;display:none}
+</style>
+<h1>PackCheck</h1>
+<p>Photograph a medicine pack, confirm the details, then check.</p>
+<input type="file" id="photo" accept="image/*" capture="environment">
+<input id="name" placeholder="Product name">
+<input id="nrn" placeholder="NAFDAC number">
+<input id="maker" placeholder="Maker (optional)">
+<button id="go">Check</button>
+<div id="out" aria-live="polite"></div>
+<p><small>If the pack has a scratch panel, text its PIN to the short code on the pack. Report suspects to NAFDAC by SMS on 20543.</small></p>
+<script>
+const $=id=>document.getElementById(id), fields=['name','nrn','maker'];
+function show(title,lines,color){const o=$('out');o.style.display='block';o.style.borderColor=color;o.textContent='';
+  for(const [tag,t] of [['h2',title],...lines.map(l=>['p',l])]){const e=document.createElement(tag);e.textContent=t;o.append(e)}}
+async function send(path,data){const r=await fetch(path,{method:'POST',body:JSON.stringify(data)});const j=await r.json();
+  if(!r.ok)throw new Error(j.error);return j}
+$('photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;fields.forEach(k=>$(k).value='');
+  show('Reading photo…',[],'#888');
+  try{const img=await createImageBitmap(f),s=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const d=await send('/read',{image:c.toDataURL('image/jpeg',0.85)});fields.forEach(k=>$(k).value=d[k]);
+    show('Confirm the details',['Compare them with the pack, fix mistakes, then tap Check.'],'#888')
+  }catch(err){show('Could not read it',[err.message],'#888')}};
+fields.forEach(k=>$(k).oninput=()=>$('out').style.display='none');
+$('go').onclick=async()=>{show('Checking…',[],'#888');
+  try{const d=await send('/check',Object.fromEntries(fields.map(k=>[k,$(k).value])));
+    show(d.verdict,d.reasons,d.verdict==='WARNING'?'#c0182b':'#c78a00')}catch(err){show('Not checked',[err.message],'#888')}};
+</script>

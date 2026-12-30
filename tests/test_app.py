@@ -1,0 +1,39 @@
+import json, os, sys, threading, unittest, urllib.request
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import app
+
+ROW = {"NAFDAC": "B4-0000", "product_name": "TESTMAL TABLETS", "status": "Active",
+       "manufacturer": {"name": "Sample Pharma Ltd"}}
+
+def verdict(name, nrn, maker="", row=ROW):
+    return app.check(name, nrn, maker, lambda q: [row])[0]
+
+class CheckTests(unittest.TestCase):
+    def test_match(self):
+        self.assertEqual(verdict("Testmal Tablets", "b4-0000", "Sample Pharma"), "NO MISMATCH FOUND")
+
+    def test_warnings(self):
+        self.assertEqual(verdict("Otherdrug", "B4-0000"), "WARNING")
+        self.assertEqual(verdict("Testmal", "B4-9999"), "WARNING")
+        self.assertEqual(verdict("Testmal", "B4-0000", "Zed Labs"), "WARNING")
+        self.assertEqual(verdict("Testmal", "B4-0000", row={**ROW, "status": "Inactive"}), "WARNING")
+
+    def test_missing_number(self):
+        self.assertEqual(verdict("Testmal", ""), "CAN'T CHECK")
+
+class ServerTests(unittest.TestCase):
+    def test_page_and_check(self):
+        server = app.ThreadingHTTPServer(("127.0.0.1", 0), app.App)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        try:
+            self.assertIn(b"PackCheck", urllib.request.urlopen(base).read())
+            body = json.dumps({"name": "x", "nrn": ""}).encode()
+            reply = json.load(urllib.request.urlopen(base + "/check", body))
+            self.assertEqual(reply["verdict"], "CAN'T CHECK")
+        finally:
+            server.shutdown()
+            server.server_close()
+
+if __name__ == "__main__":
+    unittest.main()
