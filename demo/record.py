@@ -53,7 +53,7 @@ with sync_playwright() as p:
             page.set_input_files("#photo", PHOTO)
             page.wait_for_function("document.querySelector('#out h2')?.textContent.startsWith('Confirm')", timeout=90000)
         elif key == "real":
-            enter(page, html.unescape(real["product_name"]), real["NAFDAC"])
+            enter(page, html.unescape(real["product_name"]).strip(" #*"), real["NAFDAC"])
         elif key == "fake":
             enter(page, "Test product", "ZZ-000000")
         spent = time.time() - began - starts[key]

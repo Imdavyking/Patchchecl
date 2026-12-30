@@ -59,11 +59,14 @@ def check(name, nrn, maker, find=search):
     problems = []
     if maker and not any(alike(maker, c) for c in company):
         problems.append(f"Maker differs. Register shows: {' / '.join(filter(None, company))}.")
-    if str(r.get("status", "")).lower() != "active":
+    status = str(r.get("status") or "").strip()
+    if status.lower() not in ("active", "ongoing renewal"):
         problems.append(f"Registration status: {r.get('status') or 'unknown'}.")
     if problems:
         return "WARNING", problems
     note = "Number and name match the register. This is NOT proof the pack is genuine, because fakes can copy both."
+    if status.lower() == "ongoing renewal":
+        note += " The register shows this registration as under renewal."
     if not maker:
         note += " Maker was not checked."
     return "NO MISMATCH FOUND", [note]

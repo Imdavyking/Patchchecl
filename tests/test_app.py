@@ -18,6 +18,12 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(verdict("Testmal", "B4-0000", "Zed Labs"), "WARNING")
         self.assertEqual(verdict("Testmal", "B4-0000", row={**ROW, "status": "Inactive"}), "WARNING")
 
+    def test_renewal_is_noted_not_warned(self):
+        row = {**ROW, "status": "Ongoing Renewal"}
+        result, reasons = app.check("Testmal", "B4-0000", "", lambda q: [row])
+        self.assertEqual(result, "NO MISMATCH FOUND")
+        self.assertIn("under renewal", reasons[0])
+
     def test_missing_number(self):
         self.assertEqual(verdict("Testmal", ""), "CAN'T CHECK")
 
