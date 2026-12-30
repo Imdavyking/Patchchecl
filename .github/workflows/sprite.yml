@@ -47,11 +47,11 @@ jobs:
         run: |
           cat > deploy.sh <<SCRIPT
           set -e
-          mkdir -p /home/sprite/app && cd /home/sprite/app
-          for f in app.py index.html; do
+          mkdir -p /home/sprite/app /home/sprite/data && cd /home/sprite/app
+          for f in app.py cabinet.py index.html; do
             curl -fsSL -o \$f https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/\$f
           done
-          printf '%s\n' 'cd /home/sprite/app' 'OPENROUTER_GATEWAY=$GATEWAY PORT=8080 exec python3 app.py' > run.sh
+          printf '%s\n' 'cd /home/sprite/app' 'OPENROUTER_GATEWAY=$GATEWAY CABINET_DB=/home/sprite/data/cabinet.db PORT=8080 exec python3 app.py' > run.sh
           sprite-env services delete web >/dev/null 2>&1 || true
           sprite-env services create web --cmd bash --args /home/sprite/app/run.sh --http-port 8080
           sprite-env services restart web
@@ -78,3 +78,8 @@ jobs:
           fi
           curl -sS --fail-with-body -H 'Content-Type: application/json' \
             -d '{"name":"Paracetamol","nrn":"ZZ-000000"}' "$url/investigate"
+          post(){ curl -sS --fail-with-body -H 'Content-Type: application/json' -d "$2" "$url$1"; }
+          code=$(post /cabinet/new '{"sample":true}' | jq -r .code)
+          echo "::add-mask::$code"
+          post /cabinet/list "{\"code\":\"$code\"}" | jq -c '[.items[]|{name,expiry_state,verdict}]'
+          post /cabinet/ask "{\"code\":\"$code\",\"question\":\"What should I check before we travel?\"}" | jq -c '{steps,answer,items:[.items[].name]}'

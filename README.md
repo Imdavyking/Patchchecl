@@ -15,6 +15,9 @@ Take one photo of a medicine pack and PackCheck compares it with the NAFDAC Gree
 3. Plain code, not AI, compares them with the register.
 4. If that does not match, an agent searches the register again (product name, likely misread numbers), shows each search and picks a next step. It cannot change the verdict or write its own advice.
 
+## Family medicine cabinet
+Save medicines with a nickname and expiry month. Each visit rechecks them against the register and flags expired or soon-expiring ones, and you can ask the agent which to look at. A random private code opens your cabinet; only its hash is stored, in SQLite on the Sprite's disk. Photos are not saved. Saved details are sent to the AI model when you ask a question. It gives no dose or safety advice.
+
 ## Run
     OPENROUTER_API_KEY=... python3 app.py     # http://localhost:8080
     python3 -m unittest discover -s tests

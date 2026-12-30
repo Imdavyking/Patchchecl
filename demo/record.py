@@ -27,6 +27,8 @@ scenes.append(("fake", "In 2026, NAFDAC alerted the public to counterfeit Projea
 if real:
     scenes.append(("real", "This is the product the register lists under that number. The name and number match, "
                    "but that is still not proof that a pack is genuine."))
+scenes.append(("cabinet", "Now the family medicine cabinet, with a sample family. Each visit rechecks every medicine and flags what needs attention."))
+scenes.append(("ask", "Ask the agent what to check before travelling. It reads your saved medicines and picks the ones to look at first."))
 
 def length(path):
     return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path]))
@@ -55,6 +57,7 @@ with sync_playwright() as p:
     began = time.time()
     page = context.new_page()
     page.goto(URL)
+    page.add_style_tag(content="#mycode{filter:blur(6px)}")
     for key, _ in scenes:
         starts[key] = time.time() - began
         if key == "photo":
@@ -75,6 +78,18 @@ with sync_playwright() as p:
         elif key == "real":
             page.mouse.wheel(0, -2000)
             enter(page, clean(real), NRN)
+        elif key == "cabinet":
+            page.click("#sample")
+            page.wait_for_selector("#list h3", timeout=120000)
+            page.locator("#list h3").first.scroll_into_view_if_needed()
+            page.wait_for_timeout(2500)
+            page.mouse.wheel(0, 500)
+        elif key == "ask":
+            page.locator("#question").scroll_into_view_if_needed()
+            page.locator("#question").press_sequentially("What should I check before we travel?", delay=40)
+            page.click("#ask")
+            page.wait_for_selector("#answer h3", timeout=120000)
+            page.locator("#answer").scroll_into_view_if_needed()
         spent = time.time() - began - starts[key]
         page.wait_for_timeout(max(2000, (clips[key][1] - spent + 1) * 1000))
     video = page.video

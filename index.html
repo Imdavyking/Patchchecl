@@ -14,19 +14,36 @@ button{background:#0a7d45;color:#fff;border:0}#out{border-left:6px solid #888;pa
 <input id="maker" placeholder="Maker (optional)">
 <button id="go">Check</button>
 <div id="out" aria-live="polite"></div>
+<h2>My medicine cabinet</h2>
+<div id="closed">
+<p>Save your family's medicines. Each visit rechecks them and shows what needs attention.</p>
+<button id="sample">Try a sample family</button><button id="create">Create my cabinet</button>
+<input id="code" type="password" placeholder="Or enter your cabinet code"><button id="open">Open cabinet</button>
+</div>
+<div id="opened" hidden>
+<p><small>Your private code (keep it safe, anyone with it can see this list): <b id="mycode"></b></small></p>
+<input id="person" placeholder="Who is it for? (nickname)">
+<label>Expiry month <input id="expiry" type="month"></label>
+<button id="save">Save the medicine above</button>
+<input id="question" placeholder="Ask: what should I check before we travel?"><button id="ask">Ask the agent</button>
+<div id="answer" aria-live="polite"></div>
+<div id="list" aria-live="polite"></div>
+<button id="close">Close cabinet</button>
+</div>
 <p><small>If the pack has a scratch panel, text its PIN to the short code on the pack. Report suspects to NAFDAC by SMS on 20543.</small></p>
 <script>
 let run=0;
 const $=id=>document.getElementById(id), fields=['name','nrn','maker'];
+let code='';
 function show(title,lines,color){run++;const o=$('out');o.style.display='block';o.style.borderColor=color;o.textContent='';
   for(const [tag,t] of [['h2',title],...lines.map(l=>['p',l])]){const e=document.createElement(tag);e.textContent=t;o.append(e)}}
 async function send(path,data){const r=await fetch(path,{method:'POST',body:JSON.stringify(data)});const j=await r.json();
   if(!r.ok)throw new Error(j.error);return j}
-$('photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;fields.forEach(k=>$(k).value='');
+$('photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;fields.forEach(k=>$(k).value='');$('expiry').value='';
   show('Reading photo…',[],'#888');
   try{const img=await createImageBitmap(f),s=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');
     c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    const d=await send('/read',{image:c.toDataURL('image/jpeg',0.85)});fields.forEach(k=>$(k).value=d[k]);
+    const d=await send('/read',{image:c.toDataURL('image/jpeg',0.85)});fields.forEach(k=>$(k).value=d[k]);$('expiry').value=/^\d{4}-\d\d$/.test(d.expiry)?d.expiry:'';
     await check(['Read from your photo (compare with the pack; if wrong, fix it above and tap Check):',
       `Name: ${d.name||'not read'}. NAFDAC number: ${d.nrn||'not read'}. Maker: ${d.maker||'not read'}.`])
   }catch(err){show('Could not read it',[err.message],'#888')}};
@@ -43,4 +60,26 @@ async function check(read=[]){show('Checking…',read,'#888');
     show(d.verdict,[...d.reasons,...read],d.verdict==='WARNING'?'#c0182b':'#c78a00');
     if(d.verdict!=='NO MISMATCH FOUND')investigate(details)}catch(err){show('Not checked',[err.message,...read],'#888')}}
 $('go').onclick=()=>check();
+function el(parent,tag,text){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function card(box,i,removable){const c=el(box,'div','');c.style.cssText='border-left:6px solid '+(i.attention?'#c0182b':'#0a7d45')+';padding:2px 14px;margin:12px 0';
+  el(c,'h3',`${i.name}${i.person?' · '+i.person:''}`);el(c,'p',i.expiry_note);el(c,'p',`Register: ${i.verdict}. ${i.reasons.join(' ')}`);
+  if(removable)el(c,'button','Remove').onclick=()=>cab('remove',{id:i.id})}
+function list(items){const box=$('list');box.textContent='';const n=items.filter(i=>i.attention).length;
+  el(box,'h3',items.length?`${n} of ${items.length} need attention`:'No medicines saved yet');items.forEach(i=>card(box,i,true))}
+function opened(on){$('closed').hidden=on;$('opened').hidden=!on;$('mycode').textContent=code;
+  try{on?localStorage.setItem('cabinet',code):localStorage.removeItem('cabinet')}catch(e){}}
+async function cab(action,data={}){$('answer').textContent='';$('list').textContent='Rechecking your medicines…';
+  try{const d=await send('/cabinet/'+action,{...data,code});list(d.items);return true}
+  catch(err){$('list').textContent=err.message;return false}}
+async function openCabinet(c){code=c;opened(true);if(!await cab('list')){const m=$('list').textContent;opened(false);alert(m)}}
+async function make(sample){try{const d=await send('/cabinet/new',{sample});await openCabinet(d.code)}catch(err){alert(err.message)}}
+$('sample').onclick=()=>make(true);$('create').onclick=()=>make(false);
+$('open').onclick=()=>openCabinet($('code').value.trim());
+$('close').onclick=()=>{code='';$('code').value='';opened(false)};
+$('save').onclick=()=>cab('add',Object.fromEntries([...fields,'person','expiry'].map(k=>[k,$(k).value])));
+$('ask').onclick=async()=>{const box=$('answer');box.textContent='The agent is looking…';
+  try{const d=await send('/cabinet/ask',{code,question:$('question').value});box.textContent='';
+    d.steps.forEach(t=>el(box,'p',t));el(box,'h3',d.answer);d.items.forEach(i=>card(box,i,false))}
+  catch(err){box.textContent=err.message}};
+try{const c=localStorage.getItem('cabinet');if(c)openCabinet(c)}catch(e){}
 </script>

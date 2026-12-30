@@ -1,4 +1,4 @@
-import json, os, sys, threading, unittest, urllib.request
+import datetime, json, os, sys, tempfile, threading, unittest, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import app
 
@@ -42,6 +42,35 @@ class AgentTests(unittest.TestCase):
         reply = {"choices": [{"message": {"role": "assistant", "content": "It is genuine"}}]}
         out = app.investigate("x", "y", "", lambda q: [], lambda url, data: reply)
         self.assertEqual(out["next_step"], app.NEXT_STEPS["ask_pharmacist"])
+
+class CabinetTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        app.cabinet.DB = os.path.join(folder.name, "t.db")
+
+    def test_private_and_reviewed(self):
+        mine, other = app.cabinet.create(), app.cabinet.create()
+        app.cabinet.add(mine, {"name": "Testmal", "nrn": "B4-0000", "expiry": "2000-01"})
+        ok = lambda n, r, m: ("NO MISMATCH FOUND", [""])
+        item = app.cabinet.review(mine, ok)[0]
+        self.assertEqual((item["expiry_state"], item["attention"]), ("expired", True))
+        self.assertEqual(app.cabinet.review(other, ok), [])
+        app.cabinet.remove(other, item["id"])
+        self.assertEqual(len(app.cabinet.review(mine, ok)), 1)
+        with self.assertRaises(PermissionError):
+            app.cabinet.review("wrong", ok)
+
+    def test_expiry_edges(self):
+        day = datetime.date(2026, 12, 31)
+        self.assertEqual(app.cabinet.expiry_note("2026-12", day)[0], "soon")
+        self.assertEqual(app.cabinet.expiry_note("2026-11", day)[0], "expired")
+        self.assertEqual(app.cabinet.expiry_note("2028-01", day)[0], "ok")
+
+    def test_agent_cannot_write_advice(self):
+        reply = {"choices": [{"message": {"role": "assistant", "content": "Take two"}}]}
+        out = app.cabinet.ask("dose?", [], lambda q: [], lambda u, d: reply, "u", "m")
+        self.assertEqual(out["answer"], app.cabinet.ANSWERS["ask_pharmacist"])
 
 class ServerTests(unittest.TestCase):
     def test_page_and_check(self):
