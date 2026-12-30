@@ -21,7 +21,7 @@ real = next((r for r in search(NRN) if r.get("NAFDAC") == NRN and check(clean(r)
 
 scenes = [("intro", "Fake medicine is dangerous. This Christmas, check the pack. Pack Check compares it with the NAFDAC Greenbook.")]
 if os.path.exists(PHOTO):
-    scenes.append(("photo", "Here is a sample pack, not a real medicine. An A I model reads it, and you confirm the details."))
+    scenes.append(("photo", "Here is a sample pack, not a real medicine. One photo is enough. It reads the pack, checks it and investigates on its own."))
 scenes.append(("fake", "In 2026, NAFDAC alerted the public to counterfeit Projeanil tablets, using registration number 04 6433. "
                "Pack Check warns, and its agent searches the register to investigate."))
 if real:
@@ -59,8 +59,15 @@ with sync_playwright() as p:
         starts[key] = time.time() - began
         if key == "photo":
             page.set_input_files("#photo", PHOTO)
-            page.wait_for_function("document.querySelector('#out h2')?.textContent.startsWith('Confirm')", timeout=90000)
+            page.wait_for_function("document.querySelector('#out h2')?.textContent.match(/WARNING|NO MISMATCH|CAN'T|Not checked|Could not/)", timeout=90000)
+            if page.inner_text("#out h2") in ("Not checked", "Could not read it"):
+                sys.exit("The photo check failed, so no video was made.")
+            page.wait_for_selector("#out h3:has-text('Next step')", timeout=120000)
+            page.locator("#out").scroll_into_view_if_needed()
+            page.wait_for_timeout(2000)
+            page.mouse.wheel(0, 2000)
         elif key == "fake":
+            page.mouse.wheel(0, -4000)
             enter(page, FAKE_NAME, NRN)
             page.wait_for_selector("#out h3:has-text('Next step')", timeout=120000)
             page.wait_for_timeout(3000)

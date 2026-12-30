@@ -7,7 +7,7 @@ Photograph a medicine pack, confirm what the AI read, and compare it with the NA
 
 ## How it works
 1. An AI model (through OpenRouter) reads the name, NAFDAC number and maker.
-2. You confirm or correct them.
+2. The check runs automatically. The page shows what was read so you can correct it and check again.
 3. Plain code, not AI, compares them with the register.
 4. If that does not match, an agent searches the register again (product name, likely misread numbers), shows each search and picks a next step. It cannot change the verdict or write its own advice.
 

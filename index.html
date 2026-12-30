@@ -7,7 +7,7 @@ button{background:#0a7d45;color:#fff;border:0}#out{border-left:6px solid #888;pa
 </style>
 <p style="margin:0;padding:8px 12px;border-radius:10px;border:2px solid #b3262d">🎄 A safer holiday: check the pack before you take or share medicine.</p>
 <h1>PackCheck</h1>
-<p>Photograph a medicine pack, confirm the details, then check.</p>
+<p>Take one photo of a medicine pack. The check runs by itself.</p>
 <input type="file" id="photo" accept="image/*" capture="environment">
 <input id="name" placeholder="Product name">
 <input id="nrn" placeholder="NAFDAC number">
@@ -27,7 +27,8 @@ $('photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;fields.forE
   try{const img=await createImageBitmap(f),s=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');
     c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
     const d=await send('/read',{image:c.toDataURL('image/jpeg',0.85)});fields.forEach(k=>$(k).value=d[k]);
-    show('Confirm the details',['Compare them with the pack, fix mistakes, then tap Check.'],'#888')
+    await check(['Read from your photo (compare with the pack; if wrong, fix it above and tap Check):',
+      `Name: ${d.name||'not read'}. NAFDAC number: ${d.nrn||'not read'}. Maker: ${d.maker||'not read'}.`])
   }catch(err){show('Could not read it',[err.message],'#888')}};
 function add(tag,t){const e=document.createElement(tag);e.textContent=t;$('out').append(e);return e}
 async function investigate(details){const mine=run,wait=add('p','The agent is looking into this…');
@@ -37,8 +38,9 @@ async function investigate(details){const mine=run,wait=add('p','The agent is lo
     add('h3','Next step');add('p',d.next_step)
   }catch(err){if(mine===run)wait.textContent='The agent could not finish. The result above still stands.'}}
 fields.forEach(k=>$(k).oninput=()=>{run++;$('out').style.display='none'});
-$('go').onclick=async()=>{show('Checking…',[],'#888');
+async function check(read=[]){show('Checking…',read,'#888');
   try{const details=Object.fromEntries(fields.map(k=>[k,$(k).value])),mine=run,d=await send('/check',details);if(mine!==run)return;
-    show(d.verdict,d.reasons,d.verdict==='WARNING'?'#c0182b':'#c78a00');
-    if(d.verdict!=='NO MISMATCH FOUND')investigate(details)}catch(err){show('Not checked',[err.message],'#888')}};
+    show(d.verdict,[...d.reasons,...read],d.verdict==='WARNING'?'#c0182b':'#c78a00');
+    if(d.verdict!=='NO MISMATCH FOUND')investigate(details)}catch(err){show('Not checked',[err.message,...read],'#888')}}
+$('go').onclick=()=>check();
 </script>
