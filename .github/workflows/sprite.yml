@@ -1,0 +1,41 @@
+name: Create Sprite
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Sprite name
+        default: patchchecl
+        required: true
+permissions: {}
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SPRITES_TOKEN: ${{ secrets.SPRITES_TOKEN }}
+      NAME: ${{ inputs.name }}
+      ORG: yung-dynamic
+    steps:
+      - name: Create the Sprite (or reuse it)
+        run: |
+          [ -n "$SPRITES_TOKEN" ] || { echo "::error::Add the SPRITES_TOKEN repository secret first"; exit 1; }
+          [[ "$NAME" =~ ^[a-z0-9-]+$ ]] || { echo "::error::Use lowercase letters, digits and hyphens"; exit 1; }
+          api=https://api.sprites.dev/v1/sprites
+          auth="Authorization: Bearer $SPRITES_TOKEN"
+          code=$(curl -sS -o sprite.json -w '%{http_code}' -H "$auth" "$api/$NAME")
+          if [ "$code" = 404 ]; then
+            code=$(curl -sS -o sprite.json -w '%{http_code}' -H "$auth" \
+              -H 'Content-Type: application/json' -d "{\"name\":\"$NAME\"}" "$api")
+          fi
+          case "$code" in 200|201) ;; *) echo "::error::Sprites API returned $code"; cat sprite.json; exit 1;; esac
+          jq '{name, status, url, organization}' sprite.json
+          got=$(jq -r '.organization // empty' sprite.json)
+          if [ -n "$got" ] && [ "$got" != "$ORG" ]; then
+            echo "::error::This token belongs to '$got', not '$ORG'"; exit 1
+          fi
+      - name: Run a command in it
+        run: |
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $SPRITES_TOKEN" \
+            "https://api.sprites.dev/v1/sprites/$NAME/exec?cmd=uname&cmd=-a" -o out.bin
+          tr -cd '[:print:]\n' < out.bin; echo
+          [ "$(tail -c 2 out.bin | od -An -tx1 | tr -d ' \n')" = 0300 ] || { echo "::error::Command failed in the Sprite"; exit 1; }
