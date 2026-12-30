@@ -1,0 +1,34 @@
+# PackCheck
+[![Test](https://github.com/Imdavyking/Patchchecl/actions/workflows/test.yml/badge.svg)](https://github.com/Imdavyking/Patchchecl/actions/workflows/test.yml)
+
+Photograph a medicine pack, confirm what the AI read, and compare it with the NAFDAC Greenbook.
+
+**It never says a product is genuine.** A fake can copy a real name and number. Ask a pharmacist, use the scratch code if the pack has one, and report suspects to NAFDAC by SMS on 20543.
+
+## How it works
+1. An AI model (through OpenRouter) reads the name, NAFDAC number and maker.
+2. You confirm or correct them.
+3. Plain code, not AI, compares them with the register.
+
+## Run
+    OPENROUTER_API_KEY=... python3 app.py     # http://localhost:8080
+    python3 -m unittest discover -s tests
+
+Without a key, you can still type the details.
+
+### On a Fly.io Sprite
+Add a custom API connector with base `https://openrouter.ai/api/v1` and your key as a Bearer token, grant the Sprite access, then:
+
+    OPENROUTER_GATEWAY="<gateway URL>" python3 app.py
+
+## Demo video
+Run the **Record demo video** workflow and download the `demo` artifact. To include the photo step, add a pack photo as `demo/pack.jpg` and set the `OPENROUTER_API_KEY` Actions secret.
+
+## Limits
+Drugs only. The Greenbook endpoint is public but undocumented and may change.
+
+## Credits
+The Greenbook request format was learned from [Abeg Verify](https://github.com/Omonire/abeg-verify).
+
+## License
+[MIT](LICENSE)
