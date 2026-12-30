@@ -54,6 +54,7 @@ jobs:
           printf '%s\n' 'cd /home/sprite/app' 'OPENROUTER_GATEWAY=$GATEWAY PORT=8080 exec python3 app.py' > run.sh
           sprite-env services delete web >/dev/null 2>&1 || true
           sprite-env services create web --cmd bash --args /home/sprite/app/run.sh --http-port 8080
+          sprite-env services restart web
           sleep 5
           curl -fsS -o /dev/null http://localhost:8080/
           echo DEPLOY_OK
