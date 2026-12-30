@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   record:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -13,7 +13,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install playwright==1.56.0 edge-tts==7.2.3
-      - run: playwright install --with-deps chromium && sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: playwright install --with-deps chromium
       - name: Start the app and record
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
