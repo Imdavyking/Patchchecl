@@ -27,6 +27,22 @@ class CheckTests(unittest.TestCase):
     def test_missing_number(self):
         self.assertEqual(verdict("Testmal", ""), "CAN'T CHECK")
 
+class AgentTests(unittest.TestCase):
+    def test_searches_then_finishes(self):
+        def call(n, args):
+            return {"choices": [{"message": {"role": "assistant", "tool_calls": [
+                {"id": n, "function": {"name": n, "arguments": json.dumps(args)}}]}}]}
+        replies = iter([call("search_register", {"query": "testmal"}), call("finish", {"next_step": "check_number"})])
+        out = app.investigate("Testmal", "B4-000O", "", lambda q: [ROW], lambda url, data: next(replies))
+        self.assertEqual(len(out["steps"]), 1)
+        self.assertIn("B4-0000", out["candidates"][0])
+        self.assertEqual(out["next_step"], app.NEXT_STEPS["check_number"])
+
+    def test_model_cannot_write_advice(self):
+        reply = {"choices": [{"message": {"role": "assistant", "content": "It is genuine"}}]}
+        out = app.investigate("x", "y", "", lambda q: [], lambda url, data: reply)
+        self.assertEqual(out["next_step"], app.NEXT_STEPS["ask_pharmacist"])
+
 class ServerTests(unittest.TestCase):
     def test_page_and_check(self):
         server = app.ThreadingHTTPServer(("127.0.0.1", 0), app.App)

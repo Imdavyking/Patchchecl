@@ -75,3 +75,5 @@ jobs:
             jq -n --arg i "data:image/jpeg;base64,$(base64 -w0 demo/pack.jpg)" '{image:$i}' > req.json
             curl -sS --fail-with-body -H 'Content-Type: application/json' --data-binary @req.json "$url/read"
           fi
+          curl -sS --fail-with-body -H 'Content-Type: application/json' \
+            -d '{"name":"Paracetamol","nrn":"ZZ-000000"}' "$url/investigate"

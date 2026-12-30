@@ -15,8 +15,9 @@ button{background:#0a7d45;color:#fff;border:0}#out{border-left:6px solid #888;pa
 <div id="out" aria-live="polite"></div>
 <p><small>If the pack has a scratch panel, text its PIN to the short code on the pack. Report suspects to NAFDAC by SMS on 20543.</small></p>
 <script>
+let run=0;
 const $=id=>document.getElementById(id), fields=['name','nrn','maker'];
-function show(title,lines,color){const o=$('out');o.style.display='block';o.style.borderColor=color;o.textContent='';
+function show(title,lines,color){run++;const o=$('out');o.style.display='block';o.style.borderColor=color;o.textContent='';
   for(const [tag,t] of [['h2',title],...lines.map(l=>['p',l])]){const e=document.createElement(tag);e.textContent=t;o.append(e)}}
 async function send(path,data){const r=await fetch(path,{method:'POST',body:JSON.stringify(data)});const j=await r.json();
   if(!r.ok)throw new Error(j.error);return j}
@@ -27,8 +28,16 @@ $('photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;fields.forE
     const d=await send('/read',{image:c.toDataURL('image/jpeg',0.85)});fields.forEach(k=>$(k).value=d[k]);
     show('Confirm the details',['Compare them with the pack, fix mistakes, then tap Check.'],'#888')
   }catch(err){show('Could not read it',[err.message],'#888')}};
-fields.forEach(k=>$(k).oninput=()=>$('out').style.display='none');
+function add(tag,t){const e=document.createElement(tag);e.textContent=t;$('out').append(e);return e}
+async function investigate(details){const mine=run,wait=add('p','The agent is looking into this…');
+  try{const d=await send('/investigate',details);if(mine!==run)return;wait.remove();
+    add('h3','What the agent did');d.steps.forEach(t=>add('p',t));
+    if(d.candidates.length){add('h3','Closest register entries (not a confirmation)');d.candidates.forEach(t=>add('p',t))}
+    add('h3','Next step');add('p',d.next_step)
+  }catch(err){if(mine===run)wait.textContent='The agent could not finish. The result above still stands.'}}
+fields.forEach(k=>$(k).oninput=()=>{run++;$('out').style.display='none'});
 $('go').onclick=async()=>{show('Checking…',[],'#888');
-  try{const d=await send('/check',Object.fromEntries(fields.map(k=>[k,$(k).value])));
-    show(d.verdict,d.reasons,d.verdict==='WARNING'?'#c0182b':'#c78a00')}catch(err){show('Not checked',[err.message],'#888')}};
+  try{const details=Object.fromEntries(fields.map(k=>[k,$(k).value])),mine=run,d=await send('/check',details);if(mine!==run)return;
+    show(d.verdict,d.reasons,d.verdict==='WARNING'?'#c0182b':'#c78a00');
+    if(d.verdict!=='NO MISMATCH FOUND')investigate(details)}catch(err){show('Not checked',[err.message],'#888')}};
 </script>
