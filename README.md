@@ -22,7 +22,7 @@ Add a custom API connector with base `https://openrouter.ai/api/v1` and your key
     OPENROUTER_GATEWAY="<gateway URL>" python3 app.py
 
 ## Demo video
-Run the **Record demo video** workflow and download the `demo` artifact. To include the photo step, add a pack photo as `demo/pack.jpg` and set the `OPENROUTER_API_KEY` Actions secret.
+Run the **Record demo video** workflow and download the `demo` artifact. To include the photo step, keep `demo/pack.jpg` (a labelled mock-up, not a real medicine) and set the `OPENROUTER_API_KEY` Actions secret.
 
 ## Limits
 Drugs only. The Greenbook endpoint is public but undocumented and may change.

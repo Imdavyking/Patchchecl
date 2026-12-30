@@ -16,7 +16,7 @@ if not real:
 
 scenes = [("intro", "Fake medicine is dangerous. Pack Check compares a pack with the NAFDAC Greenbook.")]
 if os.path.exists(PHOTO) and os.getenv("OPENROUTER_API_KEY"):
-    scenes.append(("photo", "Take a photo. An A I model reads the pack, and you confirm the details."))
+    scenes.append(("photo", "Here is a sample pack, not a real medicine. An A I model reads it, and you confirm the details."))
 scenes += [("real", "Here is a product taken from the register. The name and number match, but that is still not proof that a pack is genuine."),
            ("fake", "Now a made up number, used only for this test. Pack Check warns you.")]
 
