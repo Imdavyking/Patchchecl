@@ -6,7 +6,8 @@ on:
         description: Sprite name
         default: patchchecl
         required: true
-permissions: {}
+permissions:
+  contents: read
 jobs:
   create:
     runs-on: ubuntu-latest
@@ -15,7 +16,10 @@ jobs:
       SPRITES_TOKEN: ${{ secrets.SPRITES_TOKEN }}
       NAME: ${{ inputs.name }}
       ORG: yung-dynamic
+      # Connector address, not a secret: it only works from an authorized Sprite.
+      GATEWAY: http://sprite.internal/v1/gateway/openrouter/PdQO1O4LYEkLvxRw0slPPQ/v1
     steps:
+      - uses: actions/checkout@v4
       - name: Create the Sprite (or reuse it)
         run: |
           [ -n "$SPRITES_TOKEN" ] || { echo "::error::Add the SPRITES_TOKEN repository secret first"; exit 1; }
@@ -39,3 +43,35 @@ jobs:
             "https://api.sprites.dev/v1/sprites/$NAME/exec?cmd=uname&cmd=-a" -o out.bin
           tr -cd '[:print:]\n' < out.bin; echo
           [ "$(tail -c 2 out.bin | od -An -tx1 | tr -d ' \n')" = 0300 ] || { echo "::error::Command failed in the Sprite"; exit 1; }
+      - name: Deploy the app as a service
+        run: |
+          cat > deploy.sh <<SCRIPT
+          set -e
+          mkdir -p /home/sprite/app && cd /home/sprite/app
+          for f in app.py index.html; do
+            curl -fsSL -o \$f https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/\$f
+          done
+          printf '%s\n' 'cd /home/sprite/app' 'OPENROUTER_GATEWAY=$GATEWAY PORT=8080 exec python3 app.py' > run.sh
+          sprite-env services delete web >/dev/null 2>&1 || true
+          sprite-env services create web --cmd bash --args /home/sprite/app/run.sh --http-port 8080
+          sleep 5
+          curl -fsS -o /dev/null http://localhost:8080/
+          echo DEPLOY_OK
+          SCRIPT
+          curl -sS --fail-with-body -G -X POST -H "Authorization: Bearer $SPRITES_TOKEN" \
+            "https://api.sprites.dev/v1/sprites/$NAME/exec" \
+            --data-urlencode cmd=bash --data-urlencode cmd=-c --data-urlencode "cmd=$(cat deploy.sh)" -o out.bin
+          tr -cd '[:print:]\n' < out.bin; echo
+          grep -aq DEPLOY_OK out.bin || { echo "::error::Deploy failed"; exit 1; }
+      - name: Make it public and test it
+        run: |
+          auth="Authorization: Bearer $SPRITES_TOKEN"
+          curl -sS --fail-with-body -X PUT -H "$auth" -H 'Content-Type: application/json' \
+            -d '{"url_settings":{"auth":"public"}}' "https://api.sprites.dev/v1/sprites/$NAME" -o sprite.json
+          url=$(jq -r .url sprite.json)
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null "$url/"
+          echo "::notice::Live at $url"
+          if [ -f demo/pack.jpg ]; then
+            jq -n --arg i "data:image/jpeg;base64,$(base64 -w0 demo/pack.jpg)" '{image:$i}' > req.json
+            curl -sS --fail-with-body -H 'Content-Type: application/json' --data-binary @req.json "$url/read"
+          fi
