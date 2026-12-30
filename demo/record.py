@@ -8,17 +8,25 @@ URL = os.getenv("DEMO_URL", "http://127.0.0.1:8080")
 OUT, PHOTO = "demo/out", "demo/pack.jpg"
 os.makedirs(OUT, exist_ok=True)
 
-# A live register entry that passes the check, so the demo product is real.
-real = next((r for r in search("paracetamol") if r.get("NAFDAC") and r.get("product_name")
-             and check(html.unescape(r["product_name"]), r["NAFDAC"], "")[0] == "NO MISMATCH FOUND"), None)
-if not real:
-    sys.exit("No usable register entry was returned, so no video was made.")
+# NAFDAC Public Alert 023/2026: counterfeit Projeanil carries another product's number.
+FAKE_NAME, NRN = "Projeanil", "04-6433"
+if check(FAKE_NAME, NRN, "")[0] != "WARNING":
+    sys.exit("The live register did not warn on the alert case, so no video was made.")
 
-scenes = [("intro", "Fake medicine is dangerous. Pack Check compares a pack with the NAFDAC Greenbook.")]
-if os.path.exists(PHOTO) and os.getenv("OPENROUTER_API_KEY"):
+def clean(r):
+    return html.unescape(r.get("product_name") or "").strip(" #*")
+
+# The product the register really lists under that number, only if it passes the check.
+real = next((r for r in search(NRN) if r.get("NAFDAC") == NRN and check(clean(r), NRN, "")[0] == "NO MISMATCH FOUND"), None)
+
+scenes = [("intro", "Fake medicine is dangerous. This Christmas, check the pack. Pack Check compares it with the NAFDAC Greenbook.")]
+if os.path.exists(PHOTO):
     scenes.append(("photo", "Here is a sample pack, not a real medicine. An A I model reads it, and you confirm the details."))
-scenes += [("real", "Here is a product taken from the register. The name and number match, but that is still not proof that a pack is genuine."),
-           ("fake", "Now a made up number, used only for this test. Pack Check warns you.")]
+scenes.append(("fake", "In 2026, NAFDAC alerted the public to counterfeit Projeanil tablets, using registration number 04 6433. "
+               "Pack Check warns, and its agent searches the register to investigate."))
+if real:
+    scenes.append(("real", "This is the product the register lists under that number. The name and number match, "
+                   "but that is still not proof that a pack is genuine."))
 
 def length(path):
     return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path]))
@@ -52,10 +60,14 @@ with sync_playwright() as p:
         if key == "photo":
             page.set_input_files("#photo", PHOTO)
             page.wait_for_function("document.querySelector('#out h2')?.textContent.startsWith('Confirm')", timeout=90000)
-        elif key == "real":
-            enter(page, html.unescape(real["product_name"]).strip(" #*"), real["NAFDAC"])
         elif key == "fake":
-            enter(page, "Test product", "ZZ-000000")
+            enter(page, FAKE_NAME, NRN)
+            page.wait_for_selector("#out h3:has-text('Next step')", timeout=120000)
+            page.wait_for_timeout(3000)
+            page.mouse.wheel(0, 2000)
+        elif key == "real":
+            page.mouse.wheel(0, -2000)
+            enter(page, clean(real), NRN)
         spent = time.time() - began - starts[key]
         page.wait_for_timeout(max(2000, (clips[key][1] - spent + 1) * 1000))
     video = page.video

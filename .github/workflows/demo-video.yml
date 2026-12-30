@@ -15,12 +15,10 @@ jobs:
       - run: pip install playwright==1.56.0 edge-tts==7.2.3
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: playwright install --with-deps chromium
-      - name: Start the app and record
+      - name: Record the live site
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DEMO_URL: https://patchchecl-casty.sprites.app
         run: |
-          python app.py &
-          sleep 3
           python demo/record.py > record.log 2>&1 || { echo "::error::$(tail -n 8 record.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; cat record.log; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
