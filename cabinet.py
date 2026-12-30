@@ -138,4 +138,7 @@ def ask(question, items, find, call_model, url, model):
             break
     kind = choice.get("answer") if choice.get("answer") in ANSWERS else "ask_pharmacist"
     wanted = choice.get("item_ids") or []
-    return {"steps": steps, "answer": ANSWERS[kind], "items": [i for i in items if i["id"] in wanted]}
+    picked = [i for i in items if i["id"] in wanted and (kind != "check_these" or i.get("attention", True))]
+    if kind == "check_these" and not picked:
+        kind = "nothing_found"
+    return {"steps": steps, "answer": ANSWERS[kind], "items": picked}
