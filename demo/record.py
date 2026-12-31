@@ -29,6 +29,7 @@ if real:
                    "but that is still not proof that a pack is genuine."))
 scenes.append(("cabinet", "Now the family medicine cabinet, with a sample family. Each visit rechecks every medicine and flags what needs attention."))
 scenes.append(("ask", "Ask the agent what to check before travelling. It reads your saved medicines and picks the ones to look at first."))
+scenes.append(("box", "One tap saves the sample family report to Box, through the Sprite's Box connector. Real family medicines are never sent."))
 
 def length(path):
     return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path]))
@@ -90,6 +91,13 @@ with sync_playwright() as p:
             page.click("#ask")
             page.wait_for_selector("#answer h3", timeout=120000)
             page.locator("#answer").scroll_into_view_if_needed()
+        elif key == "box":
+            page.locator("#box").scroll_into_view_if_needed()
+            page.click("#box")
+            page.wait_for_function("!['', 'Saving to Box…'].includes(document.querySelector('#boxed').textContent)", timeout=120000)
+            if not page.inner_text("#boxed").startswith("Saved to Box"):
+                sys.exit("Saving to Box failed, so no video was made.")
+            page.locator("#boxed").scroll_into_view_if_needed()
         spent = time.time() - began - starts[key]
         page.wait_for_timeout(max(2000, (clips[key][1] - spent + 1) * 1000))
     video = page.video
