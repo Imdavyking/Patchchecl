@@ -18,6 +18,9 @@ Take one photo of a medicine pack and PackCheck compares it with the NAFDAC Gree
 ## Family medicine cabinet
 Save medicines with a nickname and expiry month. Each visit rechecks them against the register and flags expired or soon-expiring ones, and you can ask the agent which to look at. A random private code opens your cabinet; only its hash is stored, in SQLite on the Sprite's disk. Photos are not saved. Saved details are sent to the AI model when you ask a question. It gives no dose or safety advice.
 
+## Save to Box
+With the sample family open, **Save sample report to Box** writes a report to a `PackCheck` folder through the Sprites Box connector (`BOX_GATEWAY`). The connector is the app owner's account, so visitors' own medicines are never sent there.
+
 ## Run
     OPENROUTER_API_KEY=... python3 app.py     # http://localhost:8080
     python3 -m unittest discover -s tests

@@ -1,7 +1,7 @@
 """PackCheck: compare a medicine pack with the NAFDAC Greenbook. Stdlib only."""
-import difflib, html, json, os, re, time, urllib.parse, urllib.request
+import datetime, difflib, html, json, os, re, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import cabinet
+import box, cabinet
 
 GREENBOOK = "https://greenbook.nafdac.gov.ng/"
 # On a Sprite, set OPENROUTER_GATEWAY to the connector URL; the key then stays off the machine.
@@ -12,6 +12,7 @@ HITS = []
 AGENT_HITS = []
 ASK_HITS = []
 NEW_HITS = []
+BOX_HITS = []
 
 def post_json(url, data):
     headers = {"Content-Type": "application/json"}
@@ -144,6 +145,8 @@ def cabinet_request(path, data):
             cabinet.seed(code, search, check)
         return {"code": code}
     if path == "/cabinet/add":
+        if "(sample)" in str(data.get("person", "")).lower():
+            raise ValueError('"(sample)" is reserved for the sample family.')
         cabinet.add(code, data)
     elif path == "/cabinet/remove":
         cabinet.remove(code, data.get("id", 0))
@@ -152,6 +155,14 @@ def cabinet_request(path, data):
         limit(ASK_HITS, 30)
         return cabinet.ask(str(data.get("question", ""))[:200], items, search, post_json,
                            GATEWAY + "/chat/completions", MODEL)
+    elif path == "/cabinet/box":
+        # The connector is the app owner's Box account, so only the invented sample family may be sent there.
+        items = [i for i in cabinet.review(code, check) if i["person"].endswith("(sample)")]
+        if not items:
+            raise ValueError("Only the sample family can be saved to Box. Your own medicines stay here.")
+        limit(BOX_HITS, 20)
+        name = f"cabinet-{cabinet.owner(code)[:8]}-{datetime.date.today()}.txt"
+        return {"saved": box.save(name, box.report(items))}
     elif path != "/cabinet/list":
         raise ValueError("Not found")
     return {"items": cabinet.review(code, check)}

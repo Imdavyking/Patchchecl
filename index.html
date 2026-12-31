@@ -28,6 +28,8 @@ button{background:#0a7d45;color:#fff;border:0}#out{border-left:6px solid #888;pa
 <input id="question" placeholder="Ask: what should I check before we travel?"><button id="ask">Ask the agent</button>
 <div id="answer" aria-live="polite"></div>
 <div id="list" aria-live="polite"></div>
+<button id="box">Save sample report to Box</button>
+<p id="boxed" aria-live="polite"></p>
 <button id="close">Close cabinet</button>
 </div>
 <p><small>If the pack has a scratch panel, text its PIN to the short code on the pack. Report suspects to NAFDAC by SMS on 20543.</small></p>
@@ -66,7 +68,7 @@ function card(box,i,removable){const c=el(box,'div','');c.style.cssText='border-
   if(removable)el(c,'button','Remove').onclick=()=>cab('remove',{id:i.id})}
 function list(items){const box=$('list');box.textContent='';const n=items.filter(i=>i.attention).length;
   el(box,'h3',items.length?`${n} of ${items.length} need attention`:'No medicines saved yet');items.forEach(i=>card(box,i,true))}
-function opened(on){$('closed').hidden=on;$('opened').hidden=!on;$('mycode').textContent=code;
+function opened(on){$('boxed').textContent='';$('closed').hidden=on;$('opened').hidden=!on;$('mycode').textContent=code;
   try{on?localStorage.setItem('cabinet',code):localStorage.removeItem('cabinet')}catch(e){}}
 async function cab(action,data={}){$('answer').textContent='';$('list').textContent='Rechecking your medicines…';
   try{const d=await send('/cabinet/'+action,{...data,code});list(d.items);return true}
@@ -77,6 +79,9 @@ $('sample').onclick=()=>make(true);$('create').onclick=()=>make(false);
 $('open').onclick=()=>openCabinet($('code').value.trim());
 $('close').onclick=()=>{code='';$('code').value='';opened(false)};
 $('save').onclick=()=>cab('add',Object.fromEntries([...fields,'person','expiry'].map(k=>[k,$(k).value])));
+$('box').onclick=async()=>{const p=$('boxed');p.textContent='Saving to Box…';
+  try{const d=await send('/cabinet/box',{code});p.textContent=`Saved to Box: ${d.saved}`}
+  catch(err){p.textContent=err.message}};
 $('ask').onclick=async()=>{const box=$('answer');box.textContent='The agent is looking…';
   try{const d=await send('/cabinet/ask',{code,question:$('question').value});box.textContent='';
     d.steps.forEach(t=>el(box,'p',t));el(box,'h3',d.answer);d.items.forEach(i=>card(box,i,false))}

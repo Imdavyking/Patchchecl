@@ -1,4 +1,5 @@
-import datetime, json, os, sys, tempfile, threading, unittest, urllib.request
+import datetime, io, json, os, sys, tempfile, threading, unittest, urllib.error, urllib.request
+from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import app
 
@@ -71,6 +72,36 @@ class CabinetTests(unittest.TestCase):
         reply = {"choices": [{"message": {"role": "assistant", "content": "Take two"}}]}
         out = app.cabinet.ask("dose?", [], lambda q: [], lambda u, d: reply, "u", "m")
         self.assertEqual(out["answer"], app.cabinet.ANSWERS["ask_pharmacist"])
+
+class BoxTests(unittest.TestCase):
+    setUp = CabinetTests.setUp
+
+    def test_new_version_when_name_is_taken(self):
+        calls = []
+        def post(path, body, kind):
+            calls.append(path)
+            if path in ("/2.0/folders", "/upload/files/content"):
+                found = [{"id": "7"}] if path == "/2.0/folders" else {"id": "9"}
+                data = io.BytesIO(json.dumps({"context_info": {"conflicts": found}}).encode())
+                raise urllib.error.HTTPError(path, 409, "taken", {}, data)
+            return {}
+        with mock.patch.object(app.box, "post", post), mock.patch.object(app.box, "GATEWAY", "http://box"):
+            self.assertEqual(app.box.save("a.txt", "hi"), "PackCheck/a.txt")
+        self.assertEqual(calls[-1], "/upload/files/9/content")
+
+    def test_only_sample_rows_are_sent(self):
+        code, sent = app.cabinet.create(), []
+        app.cabinet.add(code, {"name": "Private", "person": "Me"})
+        with mock.patch.object(app, "check", lambda *a: ("WARNING", ["x"])), \
+             mock.patch.object(app.box, "save", lambda n, t: sent.append(t) or n):
+            with self.assertRaises(ValueError):
+                app.cabinet_request("/cabinet/box", {"code": code})
+            with self.assertRaises(ValueError):
+                app.cabinet_request("/cabinet/add", {"code": code, "name": "y", "person": "A (sample)"})
+            app.cabinet.add(code, {"name": "Testmal", "person": "Tobi (sample)"})
+            app.cabinet_request("/cabinet/box", {"code": code})
+        self.assertIn("Testmal", sent[0])
+        self.assertNotIn("Private", sent[0])
 
 class ServerTests(unittest.TestCase):
     def test_page_and_check(self):

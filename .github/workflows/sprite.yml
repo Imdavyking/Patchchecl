@@ -18,6 +18,7 @@ jobs:
       ORG: yung-dynamic
       # Connector address, not a secret: it only works from an authorized Sprite.
       GATEWAY: http://sprite.internal/v1/gateway/openrouter/PdQO1O4LYEkLvxRw0slPPQ/v1
+      BOX_GATEWAY: http://sprite.internal/v1/gateway/box/zsVdsRWtuEAbpEGm7rtKTQ
     steps:
       - uses: actions/checkout@v4
       - name: Create the Sprite (or reuse it)
@@ -48,10 +49,10 @@ jobs:
           cat > deploy.sh <<SCRIPT
           set -e
           mkdir -p /home/sprite/app /home/sprite/data && cd /home/sprite/app
-          for f in app.py cabinet.py index.html; do
+          for f in app.py box.py cabinet.py index.html; do
             curl -fsSL -o \$f https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/\$f
           done
-          printf '%s\n' 'cd /home/sprite/app' 'OPENROUTER_GATEWAY=$GATEWAY CABINET_DB=/home/sprite/data/cabinet.db PORT=8080 exec python3 app.py' > run.sh
+          printf '%s\n' 'cd /home/sprite/app' 'OPENROUTER_GATEWAY=$GATEWAY BOX_GATEWAY=$BOX_GATEWAY CABINET_DB=/home/sprite/data/cabinet.db PORT=8080 exec python3 app.py' > run.sh
           sprite-env services delete web >/dev/null 2>&1 || true
           sprite-env services create web --cmd bash --args /home/sprite/app/run.sh --http-port 8080
           sprite-env services restart web
@@ -82,4 +83,5 @@ jobs:
           code=$(post /cabinet/new '{"sample":true}' | jq -r .code)
           echo "::add-mask::$code"
           post /cabinet/list "{\"code\":\"$code\"}" | jq -c '[.items[]|{name,expiry_state,verdict}]'
+          post /cabinet/box "{\"code\":\"$code\"}"
           post /cabinet/ask "{\"code\":\"$code\",\"question\":\"What should I check before we travel?\"}" | jq -c '{steps,answer,items:[.items[].name]}'
